@@ -20,8 +20,9 @@
       "@/*": ["./src/*"],
       "@/typings/*": ["./typings/*"]
     },
-    "typeRoots": ["./node_modules/@types", "./typings", "./node_modules/@tuya-miniapp"]
+    "typeRoots": ["./node_modules/@types", "./typings", "./node_modules/@tuya-miniapp"],
+    "types": ["react", "react-dom", "node"]
   },
-  "include": ["src/**/*.*", "ray/**/*.*", "typings"],
+  "include": ["src/**/*.*", "ray/**/*.*", "typings/**/*.d.ts"],
   "exclude": ["node_modules", "dist"]
 }
