@@ -1,0 +1,119 @@
+
+/* 圆盘外部容器 */
+.container {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+/* 刻度与中心圆盘容器 */
+.dialFace {
+  position: relative;
+  width: 600rpx;
+  height: 600rpx;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+/* 白色刻度线 */
+.tick {
+  position: absolute;
+
+  width: 6rpx;
+  height: 14rpx;
+
+  background: #ffffff;
+  border-radius: 2rpx;
+
+  transform-origin: center center;
+  z-index: 2;
+}
+
+/* 中心白色圆盘 */
+.innerCircle {
+  position: absolute;
+
+  left: 50%;
+  top: 50%;
+
+  transform: translate(-50%, -50%);
+
+  width: 480rpx;
+  height: 480rpx;
+
+  border-radius: 50%;
+
+  background: linear-gradient(
+    145deg,
+    #ffffff 0%,
+    #f8f8f8 45%,
+    #eaeaea 100%
+  );
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  flex-shrink: 0;
+  z-index: 1;
+}
+
+/* 室外温度标题 */
+.outdoorLabel {
+  font-size: 34rpx;
+  line-height: 38rpx;
+  color: #999999;
+  font-weight: 400;
+  text-align: center;
+}
+
+/* 室外温度容器 */
+.outdoorValue {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  margin-top: 16rpx;
+}
+
+/* 室外温度数字 */
+.outdoorNumber {
+  font-size: 186rpx;
+  font-weight: 700;
+  line-height: 194rpx;
+  letter-spacing: -8rpx;
+  color: #4d4d4d;
+}
+
+/* 摄氏度符号 */
+.degree {
+  font-size: 44rpx;
+  color: #4d4d4d;
+  margin-top: 26rpx;
+  margin-left: 8rpx;
+}
+
+/* 设置温度标题 */
+.settingLabel {
+  font-size: 26rpx;
+  color: #999999;
+  margin-top: 10rpx;
+}
+
+/* 设置温度数字 */
+.settingValue {
+  font-size: 44rpx;
+  font-weight: 500;
+  color: #4d4d4d;
+  margin-top: 4rpx;
+}

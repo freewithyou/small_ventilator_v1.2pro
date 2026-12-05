@@ -1,10 +1,9 @@
-
 import React, { useState } from 'react';
 import { Text, View } from '@ray-js/ray';
 import { NavBar } from '@ray-js/smart-ui';
 import { useActions, useProps } from '@ray-js/panel-sdk';
 import styles from './index.module.less';
-import { Icon } from '@ray-js/icons';
+import TemperatureDial from './components/TemperatureDial';
 
 const COUNTDOWN_OPTIONS = [
   'cancel',
@@ -22,6 +21,28 @@ const COUNTDOWN_OPTIONS = [
   '12h',
 ];
 
+// 控制按钮组件属性
+interface ControlItemProps {
+  icon: string;
+  label: string;
+  active: boolean;
+  onClick: () => void;
+}
+
+// 控制按钮组件
+function ControlItem({ icon, label, active, onClick }: ControlItemProps) {
+  return (
+    <View className={styles.controlItem} onClick={onClick}>
+      <View className={`${styles.controlIcon} ${active ? styles.active : ''}`}>
+        <Text className={styles.iconText}>{icon}</Text>
+      </View>
+
+      <Text className={styles.controlLabel}>{label}</Text>
+    </View>
+  );
+}
+
+// 首页组件
 export function Home() {
   const actions = useActions();
 
@@ -42,116 +63,85 @@ export function Home() {
   const filter = useProps(state => state.filter);
   const fault = useProps(state => state.fault);
 
+  // 弹窗状态
   const [showTimer, setShowTimer] = useState(false);
   const [showMore, setShowMore] = useState(false);
 
-  const currentTemp = Number(tempSet ?? 20);
   const currentRH = Number(rhThreshold ?? 65);
   const currentSpeed = Number(fanSpeed ?? 0);
-
-  // 温度设置
-  const changeTemperature = (step: number) => {
-    const next = Math.max(10, Math.min(29, currentTemp + step));
-    actions.temp_set.set(next);
-  };
 
   // RH 阈值设置
   const changeRH = (step: number) => {
     const next = Math.max(40, Math.min(95, currentRH + step));
+
     actions.RH_threshold.set(next);
   };
 
   // 风速循环
   const changeSpeed = () => {
     const next = (currentSpeed + 1) % 4;
+
     actions.fan_speed.set(next);
   };
 
-  // 倒计时
+  // 倒计时设置
   const setCountdown = (value: string) => {
     actions.countdown_set.set(value);
     setShowTimer(false);
   };
 
+  // 开关控制
   const toggle = (code: 'switch' | 'powerful' | 'RH_switch' | 'free_cooling' | 'light') => {
     actions[code].toggle();
   };
 
+  // 格式化倒计时
   const formatCountdown = (value: unknown) => {
-    if (!value || value === 'cancel') return '关闭';
+    if (!value || value === 'cancel') {
+      return '关闭';
+    }
+
     return String(value);
   };
 
+  // 格式化剩余时间
   const formatRemaining = (value: unknown) => {
     const minutes = Number(value ?? 0);
-    if (!minutes) return '0min';
+
+    if (!minutes) {
+      return '0min';
+    }
+
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return hours > 0
-      ? `${hours}h${mins > 0 ? `${mins}min` : ''}`
-      : `${mins}min`;
+
+    return hours > 0 ? `${hours}h${mins > 0 ? `${mins}min` : ''}` : `${mins}min`;
   };
 
   return (
     <View className={styles.page}>
-      <NavBar
-        title="SMALL VENTILATOR"
-        leftText=" "
-        leftTextType="back"
-      />
+      <NavBar title="SMALL VENTILATOR" leftText=" " leftTextType="back" />
 
       {/* 温度仪表盘 */}
       <View className={styles.temperatureArea}>
-        <View className={styles.dial}>
-          <View className={styles.dialInner}>
-            <Text className={styles.outdoorLabel}>
-              Outdoor Temperature
-            </Text>
-
-            <View className={styles.outdoorTemperature}>
-              <Text>
-                {tempCurrent !== undefined && tempCurrent !== null
-                  ? tempCurrent
-                  : '--'}
-              </Text>
-              <Text className={styles.degree}>°C</Text>
-            </View>
-
-            <Text className={styles.settingLabel}>
-              Temperature Setting
-            </Text>
-
-            <View className={styles.settingTemperature}>
-              <Text>{currentTemp}°C</Text>
-            </View>
-
-            <View className={styles.temperatureButtons}>
-              <View
-                className={styles.tempButton}
-                onClick={() => changeTemperature(-1)}
-              >
-                <Text>−</Text>
-              </View>
-
-              <View
-                className={styles.tempButton}
-                onClick={() => changeTemperature(1)}
-              >
-                <Text>+</Text>
-              </View>
-            </View>
-          </View>
-        </View>
+        <TemperatureDial
+          tempSet={Number(tempSet ?? 10)}
+          tempCurrent={tempCurrent ?? '--'}
+          onChange={temperature => {
+            actions.temp_set.set(temperature);
+          }}
+        />
       </View>
 
       {/* RH 和倒计时数据 */}
       <View className={styles.statusGrid}>
+        {/* RH 阈值 */}
         <View className={styles.statusCell}>
           <Text className={styles.statusLabel}>RH Threshold</Text>
+
           <View className={styles.valueRow}>
-            <Text className={styles.statusValue}>
-              {rhThreshold ?? '--'}%
-            </Text>
+            <Text className={styles.statusValue}>{rhThreshold ?? '--'}%</Text>
+
             <View className={styles.smallAdjust}>
               <Text onClick={() => changeRH(-1)}>−</Text>
               <Text onClick={() => changeRH(1)}>+</Text>
@@ -159,37 +149,33 @@ export function Home() {
           </View>
         </View>
 
+        {/* 当前 RH */}
         <View className={styles.statusCell}>
           <Text className={styles.statusLabel}>RH Value</Text>
-          <Text className={styles.statusValue}>
-            {rhValue ?? '--'}%
-          </Text>
+
+          <Text className={styles.statusValue}>{rhValue ?? '--'}%</Text>
         </View>
 
+        {/* 倒计时设置 */}
         <View className={styles.statusCell}>
           <Text className={styles.statusLabel}>Countdown</Text>
-          <Text className={styles.statusValue}>
-            {formatCountdown(countdownSet)}
-          </Text>
+
+          <Text className={styles.statusValue}>{formatCountdown(countdownSet)}</Text>
         </View>
 
+        {/* 剩余时间 */}
         <View className={styles.statusCell}>
           <Text className={styles.statusLabel}>Remaining Time</Text>
-          <Text className={styles.statusValue}>
-            {formatRemaining(countdownLeft)}
-          </Text>
+
+          <Text className={styles.statusValue}>{formatRemaining(countdownLeft)}</Text>
         </View>
       </View>
 
       {/* 底部控制按钮 */}
       <View className={styles.controlArea}>
+        {/* 第一排控制按钮 */}
         <View className={styles.controlRow}>
-          <ControlItem
-            icon="⏻"
-            label="ON"
-            active={!!power}
-            onClick={() => toggle('switch')}
-          />
+          <ControlItem icon="⏻" label="ON" active={!!power} onClick={() => toggle('switch')} />
 
           <ControlItem
             icon="⌂"
@@ -198,12 +184,7 @@ export function Home() {
             onClick={() => actions.mode.set('ventilate')}
           />
 
-          <ControlItem
-            icon="✿"
-            label={`Speed ${currentSpeed}`}
-            active={true}
-            onClick={changeSpeed}
-          />
+          <ControlItem icon="✿" label={`Speed ${currentSpeed}`} active onClick={changeSpeed} />
 
           <ControlItem
             icon="✺"
@@ -213,6 +194,7 @@ export function Home() {
           />
         </View>
 
+        {/* 第二排控制按钮 */}
         <View className={styles.controlRow}>
           <ControlItem
             icon="♨"
@@ -228,12 +210,7 @@ export function Home() {
             onClick={() => toggle('free_cooling')}
           />
 
-          <ControlItem
-            icon="◷"
-            label="Timer"
-            active={false}
-            onClick={() => setShowTimer(true)}
-          />
+          <ControlItem icon="◷" label="Timer" active={false} onClick={() => setShowTimer(true)} />
 
           <ControlItem
             icon="▦"
@@ -248,102 +225,65 @@ export function Home() {
       {showTimer && (
         <View className={styles.mask}>
           <View className={styles.popup}>
-            <Text className={styles.popupTitle}>
-              Countdown
-            </Text>
+            <Text className={styles.popupTitle}>Countdown</Text>
 
             {COUNTDOWN_OPTIONS.map(item => (
-              <View
-                key={item}
-                className={styles.option}
-                onClick={() => setCountdown(item)}
-              >
+              <View key={item} className={styles.option} onClick={() => setCountdown(item)}>
                 <Text className={styles.optionText}>
                   {item === 'cancel' ? 'Cancel Timer' : item}
                 </Text>
-                <Text>
-                  {countdownSet === item ? '✓' : ''}
-                </Text>
+
+                <Text>{countdownSet === item ? '✓' : ''}</Text>
               </View>
             ))}
 
-            <Text
-              className={styles.closeButton}
-              onClick={() => setShowTimer(false)}
-            >
+            <Text className={styles.closeButton} onClick={() => setShowTimer(false)}>
               Close
             </Text>
           </View>
         </View>
       )}
 
-      {/* 更多功能 */}
+      {/* 更多功能弹窗 */}
       {showMore && (
         <View className={styles.mask}>
           <View className={styles.popup}>
             <Text className={styles.popupTitle}>More Settings</Text>
 
+            {/* 灯光开关 */}
             <View className={styles.option}>
               <Text>Light</Text>
-              <Text
-                onClick={() => toggle('light')}
-              >
-                {light ? 'ON' : 'OFF'}
-              </Text>
+
+              <Text onClick={() => toggle('light')}>{light ? 'ON' : 'OFF'}</Text>
             </View>
 
+            {/* 滤网清洁状态 */}
             <View className={styles.option}>
               <Text>Filter Cleaning</Text>
+
               <Text>{filter ? 'Required' : 'Normal'}</Text>
             </View>
 
+            {/* 故障状态 */}
             <View className={styles.option}>
               <Text>Fault</Text>
+
               <Text>{fault ?? 'Normal'}</Text>
             </View>
 
+            {/* 当前模式 */}
             <View className={styles.option}>
               <Text>Mode</Text>
+
               <Text>{mode ?? '--'}</Text>
             </View>
 
-            <Text
-              className={styles.closeButton}
-              onClick={() => setShowMore(false)}
-            >
+            <Text className={styles.closeButton} onClick={() => setShowMore(false)}>
               Close
             </Text>
           </View>
         </View>
       )}
-    </View>
-  );
-}
-
-interface ControlItemProps {
-  icon: string;
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}
-
-function ControlItem({
-  icon,
-  label,
-  active,
-  onClick,
-}: ControlItemProps) {
-  return (
-    <View className={styles.controlItem} onClick={onClick}>
-      <View
-        className={`${styles.controlIcon} ${
-          active ? styles.active : ''
-        }`}
-      >
-        <Text className={styles.iconText}>{icon}</Text>
-      </View>
-
-      <Text className={styles.controlLabel}>{label}</Text>
     </View>
   );
 }
