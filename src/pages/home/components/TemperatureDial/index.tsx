@@ -7,6 +7,8 @@ interface TemperatureDialProps {
   tempSet: number;
   tempCurrent: number | string;
   onChange: (temperature: number) => void;
+  onSettingClick?: () => void;
+  disabled?: boolean;
 }
 
 // ==============================
@@ -24,8 +26,8 @@ const MAX_TEMP = 29;
 const RING_RADIUS = 150;
 const INNER_RADIUS = 136;
 
-const START_DEGREE = 135;
-const OFFSET_DEGREE = 270;
+const START_DEGREE = 120;
+const OFFSET_DEGREE = 300;
 
 // ==============================
 // 3. 自定义刻度配置
@@ -57,32 +59,42 @@ const percentToTemp = (percent: number) => {
 // 5. 温度控制组件
 // ==============================
 
-export default function TemperatureDial({ tempSet, tempCurrent, onChange }: TemperatureDialProps) {
+export default function TemperatureDial({
+  tempSet,
+  tempCurrent,
+  onChange,
+  onSettingClick,
+  disabled = false,
+}: TemperatureDialProps) {
   const [value, setValue] = useState(tempToPercent(tempSet ?? MIN_TEMP));
 
   const dragging = useRef(false);
 
   // 同步设备温度
   useEffect(() => {
+    if (disabled) dragging.current = false;
     if (!dragging.current) {
       setValue(tempToPercent(tempSet ?? MIN_TEMP));
     }
-  }, [tempSet]);
+  }, [tempSet, disabled]);
 
   // 触摸开始
   const handleStart = (v: number) => {
+    if (disabled) return;
     dragging.current = true;
     setValue(v);
   };
 
   // 拖动过程中
   const handleMove = (v: number) => {
+    if (disabled) return;
     dragging.current = true;
     setValue(v);
   };
 
   // 松手后下发温度 DP
   const handleEnd = (v: number) => {
+    if (disabled) return;
     const temperature = percentToTemp(v);
 
     dragging.current = false;
@@ -101,84 +113,90 @@ export default function TemperatureDial({ tempSet, tempCurrent, onChange }: Temp
 
   return (
     <View className={styles.container}>
-      <RayCircleProgress
-        value={value}
-        // 圆环角度
-        startDegree={START_DEGREE}
-        offsetDegree={OFFSET_DEGREE}
-        // 官方圆环尺寸
-        ringRadius={RING_RADIUS}
-        innerRingRadius={INNER_RADIUS}
-        // 白色背景圆环
-        colorList={[
-          { offset: 0, color: '#FFFFFF' },
-          { offset: 1, color: '#FFFFFF' },
-        ]}
-        // 绿色进度圆环
-        trackColorList={[
-          { offset: 0, color: '#00E58C' },
-          { offset: 1, color: '#00DC78' },
-        ]}
-        ringBorderColor="rgba(255,255,255,0)"
-        // 拖动滑块
-        thumbColor="#00DC78"
-        thumbRadius={28}
-        thumbBorderWidth={3}
-        thumbBorderColor="#FFFFFF"
-        thumbOffset={32}
-        touchCircleStrokeStyle="rgba(0,0,0,0)"
-        // 触摸事件
-        onTouchStart={handleStart}
-        onTouchMove={handleMove}
-        onTouchEnd={handleEnd}
-        // 自定义中心内容
-        renderInnerCircle={() => (
-          <View className={styles.dialFace}>
-            {/* 白色环形刻度线 */}
-            {Array.from({ length: TICK_COUNT }, (_, index) => {
-              const angle = START_DEGREE + (index * OFFSET_DEGREE) / (TICK_COUNT - 1);
+      <View className={styles.ringLayer}>
+        <RayCircleProgress
+          value={value}
+          disable={disabled}
+          disableThumbColor="#B0B0B0"
+          // 圆环角度
+          startDegree={START_DEGREE}
+          offsetDegree={OFFSET_DEGREE}
+          // 官方圆环尺寸
+          ringRadius={RING_RADIUS}
+          innerRingRadius={INNER_RADIUS}
+          // 白色背景圆环
+          colorList={[
+            { offset: 0, color: '#FFFFFF' },
+            { offset: 1, color: '#FFFFFF' },
+          ]}
+          // 绿色进度圆环
+          trackColorList={[
+            { offset: 0, color: '#00E58C' },
+            { offset: 1, color: '#00DC78' },
+          ]}
+          ringBorderColor="rgba(255,255,255,0)"
+          // 拖动滑块
+          thumbColor="#00DC78"
+          thumbRadius={28}
+          thumbBorderWidth={3}
+          thumbBorderColor="#FFFFFF"
+          thumbOffset={32}
+          touchCircleStrokeStyle="rgba(0,0,0,0)"
+          // 触摸事件
+          onTouchStart={handleStart}
+          onTouchMove={handleMove}
+          onTouchEnd={handleEnd}
+        />
+      </View>
+      <View className={styles.dialFace}>
+        {/* 白色环形刻度线 */}
+        {Array.from({ length: TICK_COUNT }, (_, index) => {
+          const angle = START_DEGREE + (index * OFFSET_DEGREE) / (TICK_COUNT - 1);
 
-              const rad = (angle * Math.PI) / 180;
+          const rad = (angle * Math.PI) / 180;
 
-              const left = DIAL_CENTER + TICK_RADIUS * Math.cos(rad);
+          const left = DIAL_CENTER + TICK_RADIUS * Math.cos(rad);
 
-              const top = DIAL_CENTER + TICK_RADIUS * Math.sin(rad);
+          const top = DIAL_CENTER + TICK_RADIUS * Math.sin(rad);
 
-              return (
-                <View
-                  key={index}
-                  className={styles.tick}
-                  style={{
-                    left: `${left}rpx`,
-                    top: `${top}rpx`,
-                    transform: `translate(-50%, -50%) rotate(${angle + 90}deg)`,
-                  }}
-                />
-              );
-            })}
+          return (
+            <View
+              key={index}
+              className={styles.tick}
+              style={{
+                left: `${left}rpx`,
+                top: `${top}rpx`,
+                transform: `translate(-50%, -50%) rotate(${angle + 90}deg)`,
+              }}
+            />
+          );
+        })}
 
-            {/* 中心白色圆盘 */}
-            <View className={styles.innerCircle}>
-              <Text className={styles.outdoorLabel}>Outdoor</Text>
+        {/* 中心白色圆盘 */}
+        <View className={styles.innerCircle}>
+          <Text className={styles.outdoorLabel}>Outdoor</Text>
 
-              <Text className={styles.outdoorLabel}>Temperature</Text>
+          <Text className={styles.outdoorLabel}>Temperature</Text>
 
-              {/* 当前室外温度 */}
-              <View className={styles.outdoorValue}>
-                <Text className={styles.outdoorNumber}>{tempCurrent ?? '--'}</Text>
+          {/* 当前室外温度 */}
+          <View className={styles.outdoorValue}>
+            <Text className={styles.outdoorNumber}>{tempCurrent ?? '--'}</Text>
 
-                <Text className={styles.degree}>°C</Text>
-              </View>
-
-              {/* 设置温度标题 */}
-              <Text className={styles.settingLabel}>Temperature Setting</Text>
-
-              {/* 设置温度 */}
-              <Text className={styles.settingValue}>{percentToTemp(value)}°C</Text>
-            </View>
+            {tempCurrent != null && tempCurrent !== '--' && (
+              <Text className={styles.degree}>°C</Text>
+            )}
           </View>
-        )}
-      />
+
+          <View
+            className={styles.settingHitArea}
+            onClick={disabled ? undefined : onSettingClick}
+            style={{ opacity: disabled ? 0.5 : 1 }}
+          >
+            <Text className={styles.settingLabel}>Temperature Setting</Text>
+            <Text className={styles.settingValue}>{percentToTemp(value)}°C</Text>
+          </View>
+        </View>
+      </View>
     </View>
   );
 }

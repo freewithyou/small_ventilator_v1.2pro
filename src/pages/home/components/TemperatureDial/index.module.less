@@ -1,6 +1,7 @@
 
 /* 圆盘外部容器 */
 .container {
+  position: relative;
   width: 100%;
   display: flex;
   justify-content: center;
@@ -11,7 +12,11 @@
 
 /* 刻度与中心圆盘容器 */
 .dialFace {
-  position: relative;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 2;
   width: 600rpx;
   height: 600rpx;
 
@@ -71,7 +76,7 @@
 
 /* 室外温度标题 */
 .outdoorLabel {
-  font-size: 34rpx;
+  font-size: 32rpx;
   line-height: 38rpx;
   color: #999999;
   font-weight: 400;
@@ -116,4 +121,18 @@
   font-weight: 500;
   color: #4d4d4d;
   margin-top: 4rpx;
+}
+
+/* 圆环与中心显示分离，避免内部触摸层抢占点击 */
+.ringLayer {
+  position: relative;
+  z-index: 0;
+  flex-shrink: 0;
+}
+
+.settingHitArea {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  pointer-events: auto;
 }

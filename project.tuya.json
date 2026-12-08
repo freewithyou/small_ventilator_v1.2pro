@@ -12,9 +12,10 @@
     "BizKit": "3.0.1",
     "HomeKit": "3.0.2"
   },
-  "baseversion": "2.30.31",
+  "baseversion": "2.33.7",
   "devMode": "ray",
   "compileType": "miniprogram",
-  "projectname": "small ventilator v1.2 pro",
-  "description": "small ventilator v1.2 pro"
+  "projectname": "SRERV_V2",
+  "description": "",
+  "debugBaseLibVersion": "2.30.31"
 }
