@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   Text,
   View,
@@ -11,7 +11,15 @@ import {
 
 import * as Ray from '@ray-js/ray';
 
-import { ActionSheet, Icon as CustomIcon, NavBar, Slider } from '@ray-js/smart-ui';
+import {
+  ActionSheet,
+  Dialog,
+  Icon as CustomIcon,
+  NavBar,
+  Slider,
+  Toast,
+  ToastInstance,
+} from '@ray-js/smart-ui';
 
 import { useActions, useProps, useDevice } from '@ray-js/panel-sdk';
 
@@ -20,6 +28,7 @@ import iconMore from '@tuya-miniapp/icons/dist/svg/More';
 import styles from './index.module.less';
 import TemperatureDial from './components/TemperatureDial';
 import { getTimerData } from './timerConfig';
+import Strings from '../../i18n';
 
 // ========================================
 // 750rpx 设计基准及主题配置
@@ -27,30 +36,42 @@ import { getTimerData } from './timerConfig';
 
 const DESIGN_WIDTH = 750;
 
+// DP 24：故障 bitmap，bit0~bit7 对应 E1~E8
+const FAULT_LABELS = ['E1', 'E2', 'E3', 'E4', 'E5', 'E6', 'E7', 'E8'] as const;
+
+function parseFaultBitmap(value: unknown): number | undefined {
+  // 兼容数字及十进制数字字符串；未上报或非法值不视为故障恢复
+  if (typeof value !== 'number' && typeof value !== 'string') return undefined;
+  if (typeof value === 'string' && !/^\d+$/.test(value.trim())) return undefined;
+  const bitmap = Number(value);
+  if (!Number.isInteger(bitmap) || bitmap < 0 || bitmap > 255) return undefined;
+  return bitmap;
+}
+
 // 工作模式 DP 枚举及英文显示名称
 const MODE_OPTIONS = [
-  { id: 'supply', name: 'Supply' },
-  { id: 'exhaust', name: 'Exhaust' },
-  { id: 'ventilate', name: 'Heat Recovery' },
+  { id: 'supply', langKey: 'dsc_supply' },
+  { id: 'exhaust', langKey: 'dsc_exhaust' },
+  { id: 'ventilate', langKey: 'dsc_ventilate' },
 ] as const;
 
 type WorkMode = (typeof MODE_OPTIONS)[number]['id'];
 
 // 倒计时 DP 枚举及英文显示名称
 const COUNTDOWN_OPTIONS = [
-  { id: 'cancel', name: 'Off' },
-  { id: '1h', name: '1h' },
-  { id: '2h', name: '2h' },
-  { id: '3h', name: '3h' },
-  { id: '4h', name: '4h' },
-  { id: '5h', name: '5h' },
-  { id: '6h', name: '6h' },
-  { id: '7h', name: '7h' },
-  { id: '8h', name: '8h' },
-  { id: '9h', name: '9h' },
-  { id: '10h', name: '10h' },
-  { id: '11h', name: '11h' },
-  { id: '12h', name: '12h' },
+  { id: 'cancel', hours: 0 },
+  { id: '1h', hours: 1 },
+  { id: '2h', hours: 2 },
+  { id: '3h', hours: 3 },
+  { id: '4h', hours: 4 },
+  { id: '5h', hours: 5 },
+  { id: '6h', hours: 6 },
+  { id: '7h', hours: 7 },
+  { id: '8h', hours: 8 },
+  { id: '9h', hours: 9 },
+  { id: '10h', hours: 10 },
+  { id: '11h', hours: 11 },
+  { id: '12h', hours: 12 },
 ] as const;
 
 type CountdownValue = (typeof COUNTDOWN_OPTIONS)[number]['id'];
@@ -84,6 +105,7 @@ const MODE_ICONS = {
 } as const;
 
 const FAN_ICONS = ['sleep2', 'fan1', 'fan2', 'fan3'] as const;
+const FAN_SPEED_LANG_KEYS = ['dsc_sleep', 'dsc_speed1', 'dsc_speed2', 'dsc_speed3'] as const;
 
 type CustomIconName =
   | 'power'
@@ -213,6 +235,32 @@ export function Home() {
   // DP 101：当前联动（只读）
   const link = useProps(state => state.link);
 
+  // DP 24：故障告警（只读），监听设备上报，不主动下发
+  const fault = useProps(state => state.fault);
+  const lastFaultRef = useRef(0);
+
+  useEffect(() => {
+    const bitmap = parseFaultBitmap(fault);
+    if (bitmap === undefined || bitmap === lastFaultRef.current) return;
+    lastFaultRef.current = bitmap;
+
+    // 故障解除后允许同一故障再次触发；不弹出恢复提示
+    if (bitmap === 0) return;
+
+    // eslint-disable-next-line no-bitwise
+    const codes = FAULT_LABELS.filter((_, index) => (bitmap & (1 << index)) !== 0);
+    ToastInstance.fail({
+      selector: '#airpro-fault-toast',
+      message: `${Strings.getLang('dsc_fault')}: ${codes.join(', ')}`,
+      duration: 5000,
+      position: 'middle',
+      width: rpxToPx(480),
+      forbidClick: false,
+      mask: false,
+      zIndex: 1000,
+    });
+  }, [fault]);
+
   // ========================================
   // 弹窗状态
   // ========================================
@@ -220,12 +268,36 @@ export function Home() {
   const [showMode, setShowMode] = useState(false);
   const [showCountdown, setShowCountdown] = useState(false);
 
+  // DP 107：滤网重置（只下发 true，不主动修改 DP 106）
+  const [showFilterReset, setShowFilterReset] = useState(false);
+
+  useEffect(() => {
+    if (filter !== true) setShowFilterReset(false);
+  }, [filter]);
+
+  const openFilterReset = () => {
+    if (filter === true) setShowFilterReset(true);
+  };
+
+  const closeFilterReset = () => setShowFilterReset(false);
+
+  const confirmFilterReset = () => {
+    if (!showFilterReset || filter !== true) {
+      closeFilterReset();
+      return;
+    }
+    closeFilterReset();
+    actions.filter_reset.set(true);
+  };
+
   // 选中状态直接跟随设备 DP，避免额外维护一份模式状态
   const modeActions = MODE_OPTIONS.map(item => ({
-    ...item,
+    id: item.id,
+    name: Strings.getLang(item.langKey),
     checked: item.id === mode,
   }));
-  const currentModeLabel = MODE_OPTIONS.find(item => item.id === mode)?.name ?? 'Mode';
+  const currentModeLabel =
+    modeActions.find(item => item.id === mode)?.name ?? Strings.getLang('dsc_mode');
   const currentModeIcon = MODE_OPTIONS.some(item => item.id === mode)
     ? MODE_ICONS[mode as WorkMode]
     : MODE_ICONS.ventilate;
@@ -243,7 +315,11 @@ export function Home() {
 
   // 倒计时选中状态跟随设备 DP
   const countdownActions = COUNTDOWN_OPTIONS.map(item => ({
-    ...item,
+    id: item.id,
+    name:
+      item.hours === 0
+        ? Strings.getLang('dsc_countdown_off')
+        : `${item.hours}${Strings.getLang('dsc_hour')}`,
     checked: item.id === countdownSet,
   }));
 
@@ -458,7 +534,7 @@ export function Home() {
     if (!powerEnabled) return;
     if (!deviceId) {
       showToast({
-        title: 'Device unavailable',
+        title: Strings.getLang('dsc_device_unavailable'),
         icon: 'none',
       });
 
@@ -472,7 +548,7 @@ export function Home() {
         console.error('Open device details failed:', error);
 
         showToast({
-          title: 'Unable to open device details',
+          title: Strings.getLang('dsc_details_failed'),
           icon: 'none',
         });
       },
@@ -488,7 +564,7 @@ export function Home() {
     if (!powerEnabled) return;
     if (!deviceId) {
       showToast({
-        title: 'Device unavailable',
+        title: Strings.getLang('dsc_device_unavailable'),
         icon: 'none',
       });
       return;
@@ -501,7 +577,7 @@ export function Home() {
       fail: error => {
         console.error('Open timer failed:', error);
         showToast({
-          title: 'Unable to open timer',
+          title: Strings.getLang('dsc_timer_failed'),
           icon: 'none',
         });
       },
@@ -521,11 +597,12 @@ export function Home() {
   // 格式化倒计时
   const formatCountdown = (value: unknown) => {
     if (value === 'cancel') {
-      return 'Off';
+      return Strings.getLang('dsc_countdown_off');
     }
     if (!value) return '--';
 
-    return String(value);
+    const option = COUNTDOWN_OPTIONS.find(item => item.id === value);
+    return option ? `${option.hours}${Strings.getLang('dsc_hour')}` : String(value);
   };
 
   // 格式化剩余时间
@@ -533,13 +610,17 @@ export function Home() {
     const minutes = Number(value ?? 0);
 
     if (!minutes) {
-      return '0min';
+      return `0${Strings.getLang('dsc_minute')}`;
     }
 
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
 
-    return hours > 0 ? `${hours}h${mins > 0 ? `${mins}min` : ''}` : `${mins}min`;
+    const hourUnit = Strings.getLang('dsc_hour');
+    const minuteUnit = Strings.getLang('dsc_minute');
+    return hours > 0
+      ? `${hours}${hourUnit}${mins > 0 ? `${mins}${minuteUnit}` : ''}`
+      : `${mins}${minuteUnit}`;
   };
 
   // ========================================
@@ -586,7 +667,10 @@ export function Home() {
 
         {/* DP 106：滤网清洗，仅 true 时显示 */}
         {filter === true && (
-          <View className={`${styles.dialStatusIcon} ${styles.dialFilterIcon}`}>
+          <View
+            className={`${styles.dialStatusIcon} ${styles.dialFilterIcon}`}
+            onClick={openFilterReset}
+          >
             <CustomIcon classPrefix="iconfont" name="clean" size={rpxToPx(42)} color="#00B251" />
           </View>
         )}
@@ -610,7 +694,7 @@ export function Home() {
         {/* RH 阈值：点击整个区域打开动作面板 */}
         <View className={styles.statusCell} onClick={rhEnabled ? openRHSheet : undefined}>
           <Text className={styles.statusLabel} style={{ opacity: rhEnabled ? 1 : 0.5 }}>
-            RH Threshold
+            {Strings.getLang('dsc_rh_threshold')}
           </Text>
           <Text className={styles.statusValue} style={{ opacity: rhEnabled ? 1 : 0.5 }}>
             {rhThreshold == null ? '--' : `${rhThreshold}%`}
@@ -620,7 +704,7 @@ export function Home() {
         {/* 当前 RH */}
 
         <View className={styles.statusCell}>
-          <Text className={styles.statusLabel}>RH Value</Text>
+          <Text className={styles.statusLabel}>{Strings.getLang('dsc_rh_value')}</Text>
 
           <Text className={styles.statusValue}>{rhValue ?? '--'}%</Text>
         </View>
@@ -632,7 +716,7 @@ export function Home() {
           onClick={powerEnabled ? () => setShowCountdown(true) : undefined}
           style={{ opacity: powerEnabled ? 1 : 0.5 }}
         >
-          <Text className={styles.statusLabel}>Countdown</Text>
+          <Text className={styles.statusLabel}>{Strings.getLang('dsc_countdown')}</Text>
 
           <Text className={styles.statusValue}>{formatCountdown(countdownSet)}</Text>
         </View>
@@ -640,7 +724,7 @@ export function Home() {
         {/* 剩余时间 */}
 
         <View className={styles.statusCell}>
-          <Text className={styles.statusLabel}>Remaining Time</Text>
+          <Text className={styles.statusLabel}>{Strings.getLang('dsc_remaining_time')}</Text>
 
           <Text className={styles.statusValue}>{formatRemaining(countdownLeft)}</Text>
         </View>
@@ -658,7 +742,7 @@ export function Home() {
 
           <ControlItem
             icon="power"
-            label={powerEnabled ? 'ON' : 'OFF'}
+            label={Strings.getLang(powerEnabled ? 'dsc_on' : 'dsc_off')}
             active={!!power}
             onClick={() => toggle('switch')}
           />
@@ -678,7 +762,7 @@ export function Home() {
           <ControlItem
             icon={FAN_ICONS[currentSpeed] ?? FAN_ICONS[0]}
             disabled={!powerEnabled}
-            label={`Speed ${currentSpeed}`}
+            label={Strings.getLang(FAN_SPEED_LANG_KEYS[currentSpeed] ?? FAN_SPEED_LANG_KEYS[0])}
             active={speedEnabled}
             dimmed={powerEnabled && !speedEnabled}
             onClick={openSpeedSheet}
@@ -689,7 +773,7 @@ export function Home() {
           <ControlItem
             icon="strong"
             disabled={!powerEnabled}
-            label="Powerful"
+            label={Strings.getLang('dsc_powerful')}
             active={!!powerful}
             onClick={() => toggle('powerful')}
           />
@@ -703,7 +787,7 @@ export function Home() {
           <ControlItem
             icon="humidity3"
             disabled={!powerEnabled}
-            label="RH Switch"
+            label={Strings.getLang('dsc_rh_switch')}
             active={!!rhSwitch}
             onClick={() => toggle('RH_switch')}
           />
@@ -713,7 +797,7 @@ export function Home() {
           <ControlItem
             icon="aircooling"
             disabled={!powerEnabled}
-            label="Free Cooling"
+            label={Strings.getLang('dsc_free_cooling')}
             active={!!freeCooling}
             onClick={() => toggle('free_cooling')}
           />
@@ -723,7 +807,7 @@ export function Home() {
           <ControlItem
             icon="timer"
             disabled={!powerEnabled}
-            label="Timer"
+            label={Strings.getLang('dsc_timer')}
             active
             onClick={openCloudTimer}
           />
@@ -732,7 +816,7 @@ export function Home() {
           <ControlItem
             icon="light"
             disabled={!powerEnabled}
-            label="Light"
+            label={Strings.getLang('dsc_light')}
             active={light === true}
             onClick={() => toggle('light')}
           />
@@ -743,11 +827,38 @@ export function Home() {
       {/* 功能设置动作面板 */}
       {/* ======================================== */}
 
+      {/* DP 24：故障告警专用 Toast，选择器全局唯一 */}
+      <Toast id="airpro-fault-toast" />
+
+      {/* DP 107：滤网重置确认弹窗，尺寸以 750rpx 为基准 */}
+      <Dialog
+        show={showFilterReset && filter === true}
+        title={Strings.getLang('dsc_filter_reset')}
+        message={Strings.getLang('dsc_filter_reset_confirm')}
+        width={`${rpxToPx(622)}px`}
+        customStyle={{ borderRadius: `${rpxToPx(30)}px` }}
+        messageAlign="center"
+        showCancelButton
+        showConfirmButton
+        cancelButtonText={Strings.getLang('dsc_cancel')}
+        confirmButtonText={Strings.getLang('dsc_confirm')}
+        cancelButtonColor="#555555"
+        confirmButtonColor="#FF5000"
+        overlay
+        overlayStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.65)' }}
+        closeOnClickOverlay={false}
+        autoClose={false}
+        zIndex={100}
+        onCancel={closeFilterReset}
+        onClose={closeFilterReset}
+        onConfirm={confirmFilterReset}
+      />
+
       {/* 工作模式动作面板 */}
       <ActionSheet
         show={showMode && powerEnabled}
-        title="Working Mode"
-        cancelText="Cancel"
+        title={Strings.getLang('dsc_working_mode')}
+        cancelText={Strings.getLang('dsc_cancel')}
         actions={modeActions}
         round
         safeAreaInsetBottom={false}
@@ -761,8 +872,8 @@ export function Home() {
       {/* 倒计时动作面板：沿用全局 ActionSheet 样式 */}
       <ActionSheet
         show={showCountdown && powerEnabled}
-        title="Countdown"
-        cancelText="Cancel"
+        title={Strings.getLang('dsc_countdown')}
+        cancelText={Strings.getLang('dsc_cancel')}
         actions={countdownActions}
         round
         safeAreaInsetBottom={false}
@@ -777,9 +888,9 @@ export function Home() {
       <View>
         <ActionSheet
           show={showSpeed && speedEnabled}
-          title="Fan Speed"
-          cancelText="Cancel"
-          confirmText="Confirm"
+          title={Strings.getLang('dsc_fan_speed')}
+          cancelText={Strings.getLang('dsc_cancel')}
+          confirmText={Strings.getLang('dsc_confirm')}
           round
           safeAreaInsetBottom={false}
           closeOnClickOverlay
@@ -791,7 +902,9 @@ export function Home() {
         >
           <View className={styles['content-number']}>
             <View className={styles['demo-header']}>
-              <Text className={styles['demo-text']}>{draftSpeed}</Text>
+              <Text className={styles['demo-text']}>
+                {draftSpeed === 0 ? Strings.getLang('dsc_sleep') : draftSpeed}
+              </Text>
             </View>
             <View className={styles['demo-slider']}>
               <View className={styles.speedAdjust} onClick={() => adjustSpeed(-1)}>
@@ -834,9 +947,9 @@ export function Home() {
       <View>
         <ActionSheet
           show={showRH && rhEnabled}
-          title="RH Threshold"
-          cancelText="Cancel"
-          confirmText="Confirm"
+          title={Strings.getLang('dsc_rh_threshold')}
+          cancelText={Strings.getLang('dsc_cancel')}
+          confirmText={Strings.getLang('dsc_confirm')}
           round
           safeAreaInsetBottom={false}
           closeOnClickOverlay
@@ -891,9 +1004,9 @@ export function Home() {
       <View>
         <ActionSheet
           show={showTemp && tempEnabled}
-          title="Temperature Setting"
-          cancelText="Cancel"
-          confirmText="Confirm"
+          title={Strings.getLang('dsc_temp_set')}
+          cancelText={Strings.getLang('dsc_cancel')}
+          confirmText={Strings.getLang('dsc_confirm')}
           round
           safeAreaInsetBottom={false}
           closeOnClickOverlay

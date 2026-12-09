@@ -2,6 +2,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { View, Text } from '@ray-js/ray';
 import RayCircleProgress from '@ray-js/circle-progress';
 import styles from './index.module.less';
+import Strings from '../../../../i18n';
 
 interface TemperatureDialProps {
   tempSet: number;
@@ -174,9 +175,9 @@ export default function TemperatureDial({
 
         {/* 中心白色圆盘 */}
         <View className={styles.innerCircle}>
-          <Text className={styles.outdoorLabel}>Outdoor</Text>
+          <Text className={styles.outdoorLabel}>{Strings.getLang('dsc_outdoor')}</Text>
 
-          <Text className={styles.outdoorLabel}>Temperature</Text>
+          <Text className={styles.outdoorLabel}>{Strings.getLang('dsc_temperature')}</Text>
 
           {/* 当前室外温度 */}
           <View className={styles.outdoorValue}>
@@ -192,7 +193,7 @@ export default function TemperatureDial({
             onClick={disabled ? undefined : onSettingClick}
             style={{ opacity: disabled ? 0.5 : 1 }}
           >
-            <Text className={styles.settingLabel}>Temperature Setting</Text>
+            <Text className={styles.settingLabel}>{Strings.getLang('dsc_temp_set')}</Text>
             <Text className={styles.settingValue}>{percentToTemp(value)}°C</Text>
           </View>
         </View>
