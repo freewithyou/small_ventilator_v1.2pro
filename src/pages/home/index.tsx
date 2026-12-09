@@ -11,11 +11,10 @@ import {
 
 import * as Ray from '@ray-js/ray';
 
-import { ActionSheet, NavBar, Slider } from '@ray-js/smart-ui';
+import { ActionSheet, Icon as CustomIcon, NavBar, Slider } from '@ray-js/smart-ui';
 
 import { useActions, useProps, useDevice } from '@ray-js/panel-sdk';
 
-import { Icon } from '@ray-js/icons';
 import iconMore from '@tuya-miniapp/icons/dist/svg/More';
 
 import styles from './index.module.less';
@@ -78,24 +77,45 @@ function rpxToPx(value: number): number {
 // 控制按钮图标类型
 // ========================================
 
-type ControlIconType =
-  | 'icon-a-playfill'
-  | 'icon-repeat'
-  | 'icon-wind'
-  | 'icon-a-boltfill'
-  | 'icon-a-dropfill'
-  | 'icon-snow'
-  | 'icon-timer'
-  | 'icon-a-wrenchandscrewdriverfill';
+const MODE_ICONS = {
+  supply: 'supply1',
+  exhaust: 'exhaust1',
+  ventilate: 'ventilator1',
+} as const;
+
+const FAN_ICONS = ['sleep2', 'fan1', 'fan2', 'fan3'] as const;
+
+type CustomIconName =
+  | 'power'
+  | 'supply1'
+  | 'exhaust1'
+  | 'ventilator1'
+  | 'sleep2'
+  | 'fan1'
+  | 'fan2'
+  | 'fan3'
+  | 'strong'
+  | 'humidity3'
+  | 'aircooling'
+  | 'timer'
+  | 'light'
+  | 'clean'
+  | 'link';
 
 // 控制按钮组件属性
 interface ControlItemProps {
-  icon: ControlIconType;
+  icon: CustomIconName;
   label: string;
   active: boolean;
   onClick: () => void;
   disabled?: boolean;
   dimmed?: boolean;
+
+  // 新增属性
+  iconSize?: number;
+  iconColor?: string;
+  activeColor?: string;
+  inactiveColor?: string;
 }
 
 // ========================================
@@ -109,7 +129,13 @@ function ControlItem({
   onClick,
   disabled = false,
   dimmed = false,
+  iconSize = 58,
+  iconColor,
+  activeColor = ACTIVE_ICON_COLOR,
+  inactiveColor = INACTIVE_ICON_COLOR,
 }: ControlItemProps) {
+  const color = iconColor ?? (active ? activeColor : inactiveColor);
+
   return (
     <View
       className={styles.controlItem}
@@ -117,11 +143,7 @@ function ControlItem({
       style={{ opacity: disabled || dimmed ? 0.5 : 1 }}
     >
       <View className={`${styles.controlIcon} ${active ? styles.active : ''}`}>
-        <Icon
-          type={icon}
-          size={rpxToPx(56)}
-          color={active ? ACTIVE_ICON_COLOR : INACTIVE_ICON_COLOR}
-        />
+        <CustomIcon classPrefix="iconfont" name={icon} size={rpxToPx(iconSize)} color={color} />
       </View>
 
       <Text className={styles.controlLabel}>{label}</Text>
@@ -182,17 +204,19 @@ export function Home() {
   const tempEnabled = powerEnabled && freeCooling === true;
   const rhEnabled = powerEnabled && rhSwitch === true;
 
+  // DP 15：灯光（可读写）
   const light = useProps(state => state.light);
 
+  // DP 106：滤网清洗（只读）
   const filter = useProps(state => state.filter);
 
-  const fault = useProps(state => state.fault);
+  // DP 101：当前联动（只读）
+  const link = useProps(state => state.link);
 
   // ========================================
   // 弹窗状态
   // ========================================
 
-  const [showMore, setShowMore] = useState(false);
   const [showMode, setShowMode] = useState(false);
   const [showCountdown, setShowCountdown] = useState(false);
 
@@ -202,6 +226,9 @@ export function Home() {
     checked: item.id === mode,
   }));
   const currentModeLabel = MODE_OPTIONS.find(item => item.id === mode)?.name ?? 'Mode';
+  const currentModeIcon = MODE_OPTIONS.some(item => item.id === mode)
+    ? MODE_ICONS[mode as WorkMode]
+    : MODE_ICONS.ventilate;
 
   const closeModeSheet = () => setShowMode(false);
   const onSelectMode = (evt: { detail: { id?: WorkMode; name?: string } }) => {
@@ -348,7 +375,6 @@ export function Home() {
     if (!powerEnabled) {
       setShowMode(false);
       setShowCountdown(false);
-      setShowMore(false);
     }
   }, [powerEnabled]);
 
@@ -468,8 +494,6 @@ export function Home() {
       return;
     }
 
-    setShowMore(false);
-
     device.openTimerPage({
       deviceId,
       category: 'schedule',
@@ -553,6 +577,20 @@ export function Home() {
       {/* ======================================== */}
 
       <View className={styles.temperatureArea}>
+        {/* DP 101：当前联动，仅 true 时显示 */}
+        {link === true && (
+          <View className={`${styles.dialStatusIcon} ${styles.dialLinkIcon}`}>
+            <CustomIcon classPrefix="iconfont" name="link" size={rpxToPx(42)} color="#00B251" />
+          </View>
+        )}
+
+        {/* DP 106：滤网清洗，仅 true 时显示 */}
+        {filter === true && (
+          <View className={`${styles.dialStatusIcon} ${styles.dialFilterIcon}`}>
+            <CustomIcon classPrefix="iconfont" name="clean" size={rpxToPx(42)} color="#00B251" />
+          </View>
+        )}
+
         <TemperatureDial
           tempSet={currentTemp}
           disabled={!tempEnabled}
@@ -619,7 +657,7 @@ export function Home() {
           {/* 电源开关 */}
 
           <ControlItem
-            icon="icon-a-playfill"
+            icon="power"
             label={powerEnabled ? 'ON' : 'OFF'}
             active={!!power}
             onClick={() => toggle('switch')}
@@ -628,7 +666,7 @@ export function Home() {
           {/* 工作模式设置 */}
 
           <ControlItem
-            icon="icon-repeat"
+            icon={currentModeIcon}
             disabled={!powerEnabled}
             label={currentModeLabel}
             active={MODE_OPTIONS.some(item => item.id === mode) || showMode}
@@ -638,7 +676,7 @@ export function Home() {
           {/* 风速设置 */}
 
           <ControlItem
-            icon="icon-wind"
+            icon={FAN_ICONS[currentSpeed] ?? FAN_ICONS[0]}
             disabled={!powerEnabled}
             label={`Speed ${currentSpeed}`}
             active={speedEnabled}
@@ -649,7 +687,7 @@ export function Home() {
           {/* 强劲模式 */}
 
           <ControlItem
-            icon="icon-a-boltfill"
+            icon="strong"
             disabled={!powerEnabled}
             label="Powerful"
             active={!!powerful}
@@ -663,7 +701,7 @@ export function Home() {
           {/* 湿度开关 */}
 
           <ControlItem
-            icon="icon-a-dropfill"
+            icon="humidity3"
             disabled={!powerEnabled}
             label="RH Switch"
             active={!!rhSwitch}
@@ -673,7 +711,7 @@ export function Home() {
           {/* 自由冷却 */}
 
           <ControlItem
-            icon="icon-snow"
+            icon="aircooling"
             disabled={!powerEnabled}
             label="Free Cooling"
             active={!!freeCooling}
@@ -683,29 +721,26 @@ export function Home() {
           {/* 云定时 */}
 
           <ControlItem
-            icon="icon-timer"
+            icon="timer"
             disabled={!powerEnabled}
             label="Timer"
-            active={false}
+            active
             onClick={openCloudTimer}
           />
 
-          {/* 新风机更多功能设置 */}
-
+          {/* DP 15：灯光开关 */}
           <ControlItem
-            icon="icon-a-wrenchandscrewdriverfill"
+            icon="light"
             disabled={!powerEnabled}
-            label="More"
-            active={showMore}
-            onClick={() => {
-              setShowMore(!showMore);
-            }}
+            label="Light"
+            active={light === true}
+            onClick={() => toggle('light')}
           />
         </View>
       </View>
 
       {/* ======================================== */}
-      {/* 新风机更多功能弹窗 */}
+      {/* 功能设置动作面板 */}
       {/* ======================================== */}
 
       {/* 工作模式动作面板 */}
@@ -908,52 +943,6 @@ export function Home() {
           </View>
         </ActionSheet>
       </View>
-
-      {showMore && powerEnabled && (
-        <View className={styles.mask}>
-          <View className={styles.popup}>
-            <Text className={styles.popupTitle}>More Settings</Text>
-
-            {/* 灯光开关 */}
-
-            <View className={styles.option}>
-              <Text>Light</Text>
-
-              <Text onClick={() => toggle('light')}>{light ? 'ON' : 'OFF'}</Text>
-            </View>
-
-            {/* 滤网清洁状态 */}
-
-            <View className={styles.option}>
-              <Text>Filter Cleaning</Text>
-
-              <Text>{filter ? 'Required' : 'Normal'}</Text>
-            </View>
-
-            {/* 故障状态 */}
-
-            <View className={styles.option}>
-              <Text>Fault</Text>
-
-              <Text>{fault ?? 'Normal'}</Text>
-            </View>
-
-            {/* 当前模式 */}
-
-            <View className={styles.option}>
-              <Text>Mode</Text>
-
-              <Text>{mode ?? '--'}</Text>
-            </View>
-
-            {/* 关闭弹窗 */}
-
-            <Text className={styles.closeButton} onClick={() => setShowMore(false)}>
-              Close
-            </Text>
-          </View>
-        </View>
-      )}
     </View>
   );
 }

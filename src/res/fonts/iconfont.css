@@ -1,0 +1,107 @@
+@font-face {
+  font-family: "iconfont"; /* Project id 5258956 */
+  src: url('./iconfont.ttf') format('truetype');
+}
+
+.iconfont {
+  font-family: "iconfont" !important;
+  font-style: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.iconfont-clean::before {
+  content: "\e60d";
+}
+
+.iconfont-link::before {
+  content: "\e670";
+}
+
+.iconfont-strong::before {
+  content: "\e607";
+}
+
+.iconfont-power::before {
+  content: "\e60c";
+}
+
+.iconfont-ventilator1::before {
+  content: "\e606";
+}
+
+.iconfont-supply1::before {
+  content: "\e608";
+}
+
+.iconfont-exhaust1::before {
+  content: "\e609";
+}
+
+.iconfont-sleep1::before {
+  content: "\e60b";
+}
+
+.iconfont-sleep2::before {
+  content: "\e8d4";
+}
+
+.iconfont-link1::before {
+  content: "\e6b7";
+}
+
+.iconfont-humidity1::before {
+  content: "\e60a";
+}
+
+.iconfont-humidity2::before {
+  content: "\eb06";
+}
+
+.iconfont-humidity3::before {
+  content: "\e676";
+}
+
+.iconfont-exchange2::before {
+  content: "\e60e";
+}
+
+.iconfont-aircooling::before {
+  content: "\e627";
+}
+
+.iconfont-ion::before {
+  content: "\e6ed";
+}
+
+.iconfont-humidity4::before {
+  content: "\e605";
+}
+
+.iconfont-light::before {
+  content: "\e64a";
+}
+
+.iconfont-fan3::before {
+  content: "\e92a";
+}
+
+.iconfont-fan2::before {
+  content: "\e92b";
+}
+
+.iconfont-fan1::before {
+  content: "\e92c";
+}
+
+.iconfont-fanauto::before {
+  content: "\e92d";
+}
+
+.iconfont-timer::before {
+  content: "\e60f";
+}
+
+.iconfont-lsense::before {
+  content: "\e610";
+}

@@ -147,6 +147,7 @@
 // ========================================
 
 .temperatureArea {
+  position: relative;
   width: @design-width;
   min-height: @temperature-area-height;
 
@@ -158,6 +159,31 @@
 
   box-sizing: border-box;
   flex-shrink: 0;
+}
+
+// 圆环左侧状态图标，统一使用 750rpx 设计基准
+.dialStatusIcon {
+  position: absolute;
+  left: 63rpx;
+  z-index: 2;
+  width: 64rpx;
+  height: 64rpx;
+  border-radius: 50%;
+  background-color: #a3efcf;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+// DP 101：左上角联动状态
+.dialLinkIcon {
+  top: 112rpx;
+}
+
+// DP 106：左下角滤网清洗状态
+.dialFilterIcon {
+  bottom: 90rpx;
 }
 
 .dial {
