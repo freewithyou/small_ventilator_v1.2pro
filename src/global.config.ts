@@ -7,7 +7,7 @@ export const tuya = {
     backgroundColor: '--app-B1',
     navigationBarTitleText: '',
     navigationBarBackgroundColor: '--app-B2',
-    navigationBarTextStyle: '--app-B2-N1',
+    navigationBarTextStyle: 'white',
   },
   functionalPages: {
     // 设备详情功能页，若未自定义实现设备详情界面，该项为必填配置，不可删除。
