@@ -118,7 +118,7 @@ export default function TemperatureDial({
         <RayCircleProgress
           value={value}
           disable={disabled}
-          disableThumbColor="#B0B0B0"
+          disableThumbColor="#eeeeee"
           // 圆环角度
           startDegree={START_DEGREE}
           offsetDegree={OFFSET_DEGREE}

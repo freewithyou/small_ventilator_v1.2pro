@@ -607,20 +607,11 @@ export function Home() {
 
   // 格式化剩余时间
   const formatRemaining = (value: unknown) => {
-    const minutes = Number(value ?? 0);
-
-    if (!minutes) {
-      return `0${Strings.getLang('dsc_minute')}`;
-    }
-
+    const raw = Number(value ?? 0);
+    const minutes = Number.isFinite(raw) ? Math.max(0, Math.floor(raw)) : 0;
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-
-    const hourUnit = Strings.getLang('dsc_hour');
-    const minuteUnit = Strings.getLang('dsc_minute');
-    return hours > 0
-      ? `${hours}${hourUnit}${mins > 0 ? `${mins}${minuteUnit}` : ''}`
-      : `${mins}${minuteUnit}`;
+    return `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
   };
 
   // ========================================
